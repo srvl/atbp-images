@@ -18,7 +18,9 @@ ENV         LANGUAGE=en_US.UTF-8
 # by the java launcher only, separately from JAVA_TOOL_OPTIONS (which the Geyser NetherNet setup uses).
 # CVE-2026-114938 (Java4Shell): the AVX-512 Base64 decode intrinsic can write past its buffer on x86 CPUs with
 # AVX-512 VBMI (Zen 4/5, Ice Lake+). Off until the JDK vendor ships a fixed build; the flag exists on every arch.
-ENV         JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders -XX:-UseBASE64Intrinsics"
+# Minecraft servers free a lot of native memory that glibc then keeps for itself (60 MB to 1.2 GB per server on our
+# nodes). This has the JVM hand it back every 5 minutes. Only for JDKs that know the flag: an older one refuses to start.
+ENV         JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders -XX:-UseBASE64Intrinsics -XX:TrimNativeHeapInterval=300000"
 
 # CVE-2026-91403: distrust the compromised eMudhra intermediates until the JDK vendor ships its fix
 COPY        ./emudhra-blocked.certs /tmp/emudhra-blocked.certs
