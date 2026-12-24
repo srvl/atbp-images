@@ -16,6 +16,9 @@ RUN         apt-get update \
 ENV         LC_ALL=en_US.UTF-8
 ENV         LANG=en_US.UTF-8
 ENV         LANGUAGE=en_US.UTF-8
+# The JVM hands native memory the server has already freed back to the node every 5 minutes; glibc keeps it otherwise.
+# Only for JDKs that know the flag: an older one refuses to start.
+ENV         JDK_JAVA_OPTIONS=-XX:TrimNativeHeapInterval=300000
 
 # CVE-2026-91403: distrust the compromised eMudhra intermediates until the JDK vendor ships its fix
 USER        root
