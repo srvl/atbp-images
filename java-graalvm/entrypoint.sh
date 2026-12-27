@@ -20,11 +20,17 @@ echo -e "${CYAN}STARTUP /home/container: ${MODIFIED_STARTUP} ${RESET_COLOR}"
 # Our anti-bot, only where the node has it for this server. Every other server software ends with an error on the option, so any doubt means
 # nothing.
 antibot_option() {
-  local plugin=/opt/atbp-antibot/paper.jar jar="$1" startup="$2" folder main game
+  local plugin=/opt/atbp-antibot/paper.jar jar="$1" startup="$2" folder main game before after
   [ -r "$plugin" ] && [ -f "$jar" ] || return 0
   case "$startup" in *"-jar $jar"*) ;; *) return 0 ;; esac
   # The option goes behind the whole line. Behind another command it would belong to that one.
-  case "${startup#*"-jar $jar"}" in *[\;\&\|\<\>\#]*) return 0 ;; esac
+  before="${startup%%"-jar $jar"*}" after="${startup#*"-jar $jar"}"
+  case "$after" in *[\;\&\|\<\>\#]*)
+    # Some eggs pick the jar in one $(if ...) that ends the line. What it prints belongs to the same java command, so behind it is still right.
+    case "$before" in *'$(if [[ -f '"$jar"' ]]; then printf %s "') ;; *) return 0 ;; esac
+    case "$after" in *'; fi)') ;; *) return 0 ;; esac
+    case "${after%'; fi)'}" in *'fi)'* | *\#*) return 0 ;; esac ;;
+  esac
   jar="$(readlink -f -- "$jar")" && folder="$(mktemp -d)" || return 0
   main="" game=""
   if (cd "$folder" && timeout 20 jar --extract --file "$jar" META-INF/main-class META-INF/patches.list version.json) 2>/dev/null; then
