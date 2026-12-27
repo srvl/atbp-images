@@ -33,9 +33,10 @@ antibot_option() {
   esac
   jar="$(readlink -f -- "$jar")" && folder="$(mktemp -d)" || return 0
   main="" game=""
-  if (cd "$folder" && timeout 20 jar --extract --file "$jar" META-INF/main-class META-INF/patches.list version.json) 2>/dev/null; then
-    # Spigot has the same main class but no patch list.
-    [ -f "$folder/META-INF/patches.list" ] && main="$(cat "$folder/META-INF/main-class" 2>/dev/null)"
+  if (cd "$folder" && timeout 20 jar --extract --file "$jar" META-INF/main-class META-INF/patches.list META-INF/versions.list version.json) 2>/dev/null; then
+    # Spigot is packed by the same launcher, with the same main class. Only the name of the server jar inside tells them apart.
+    [ -f "$folder/META-INF/patches.list" ] && [ -s "$folder/META-INF/versions.list" ] &&
+      ! grep -qiE '(spigot|craftbukkit)-[^/]*$' "$folder/META-INF/versions.list" && main="$(cat "$folder/META-INF/main-class" 2>/dev/null)"
     game="$(sed -n 's/^[[:space:]]*"id"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p' "$folder/version.json" 2>/dev/null | head -n 1)"
   fi
   rm -rf -- "$folder"
