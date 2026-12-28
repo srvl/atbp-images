@@ -43,6 +43,9 @@ antibot_option() {
   [ "$main" = org.bukkit.craftbukkit.Main ] && [ -n "$game" ] || return 0
   [ "$(printf '%s\n' 1.21.8 "$game" | sort -V | head -n 1)" = 1.21.8 ] || return 0
   printf ' --add-plugin=%s' "$plugin"
+  # A second plugin of ours, only on servers it is switched on for: its service makes this socket.
+  [ -r /opt/atbp-antibot/anticheat.jar ] && [ -S /run/atbp-antibot/anticheat/recorder.sock ] && printf ' --add-plugin=%s' /opt/atbp-antibot/anticheat.jar
+  return 0
 }
 
 # A Velocity proxy has no such option. This puts our jar into its plugins folder at every start, and takes it away when the anti-bot is off for
