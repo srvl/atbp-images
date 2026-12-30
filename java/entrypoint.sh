@@ -35,7 +35,7 @@ antibot_paper() {
 # Our anti-bot, only where the node has it for this server. Every other server software ends with an error on the option, so any doubt means
 # nothing.
 antibot_option() {
-  local plugin=/opt/atbp-antibot/paper.jar jar="$1" startup="$2" before after
+  local plugin=/opt/atbp-antibot/paper.jar jar="$1" startup="$2" before after tail
   [ -r "$plugin" ] && [ -f "$jar" ] || return 0
   case "$startup" in *"-jar $jar"*) ;; *) return 0 ;; esac
   # The option goes behind the whole line. Behind another command it would belong to that one.
@@ -43,6 +43,10 @@ antibot_option() {
   case "$after" in *[\;\&\|\<\>\#]*)
     # Some eggs pick the jar in one $(if ...) that ends the line. What it prints belongs to the same java command, so behind it is still right.
     case "$before" in *'$(if [[ -f '"$jar"' ]]; then printf %s "') ;; *) return 0 ;; esac
+    # Plain words like --nogui may follow it.
+    tail="${after##*'fi)'}"
+    case "$tail" in *[!A-Za-z0-9\ =._-]*) return 0 ;; esac
+    after="${after%"$tail"}"
     case "$after" in *'; fi)') ;; *) return 0 ;; esac
     case "${after%'; fi)'}" in *'fi)'* | *\#*) return 0 ;; esac ;;
   esac
