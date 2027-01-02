@@ -107,12 +107,42 @@ antibot_folder() {
   antibot_put "$plugin" "$folder/plugins/ATBP-AntiBot.jar"
 }
 
+# A Paper fork in a package of its own. Nobody promises that its start program hands our option on, and a server that does not know it never starts.
+# So our jar goes into the plugins folder: at worst the server starts without us. $3 says that the option is used, and both would load us twice.
+antibot_fork() {
+  local plugin=/opt/atbp-antibot/paper.jar copy=plugins/ATBP-AntiBot.jar jar="$1" startup="$2" folder main game fork=""
+  [ -r "$plugin" ] || return 0
+  case "$startup" in *"-jar $jar"*)
+    if [ -z "$3" ] && [ -f "$jar" ]; then
+      jar="$(readlink -f -- "$jar")" && folder="$(mktemp -d)" || return 0
+      (cd "$folder" && timeout 20 jar --extract --file "$jar" META-INF/MANIFEST.MF versions.txt golem-loader.properties) 2>/dev/null
+      main="$(sed -n 's/^Main-Class: *\([^[:space:]]*\).*/\1/p' "$folder/META-INF/MANIFEST.MF" 2>/dev/null)"
+      # GolemPaper downloads the server itself, so its version is not in here.
+      [ "$main" = com.golem.loader.Main ] && [ -f "$folder/golem-loader.properties" ] && fork=yes
+      if [ "$main" = MultiVersionBootstrap ] && game="$(sort -V "$folder/versions.txt" 2>/dev/null | grep -m 1 -xE '[0-9.]+\s*' | tr -d '[:space:]')" && [ -n "$game" ]; then
+        (cd "$folder" && timeout 20 jar --extract --file "$jar" "runtimes/$game/bootstrap.properties") 2>/dev/null
+        grep -qE '^mainClass=org\.bukkit\.craftbukkit\.Main\s*$' "$folder/runtimes/$game/bootstrap.properties" 2>/dev/null &&
+          [ "$(printf '%s\n' 1.21.8 "$game" | sort -V | head -n 1)" = 1.21.8 ] && fork=yes
+      fi
+      rm -rf -- "$folder"
+    fi ;;
+  esac
+  if [ -n "$fork" ]; then
+    mkdir -p plugins 2>/dev/null && antibot_put "$plugin" "$copy"
+  elif [ -f "$copy" ] && [ -n "$(timeout 20 jar --list --file "$copy" plugin.yml 2>/dev/null)" ]; then
+    # The one for Velocity has no plugin.yml and stays.
+    antibot_take "$copy"
+  fi
+  return 0
+}
+
 ANTIBOT=""
 if [ -d /opt/atbp-antibot ] || compgen -G 'plugins/ATBP-AntiBot.jar' >/dev/null || compgen -G '*/plugins/ATBP-AntiBot.jar' >/dev/null; then
 	FULL_STARTUP="${MODIFIED_STARTUP//'${SERVER_JARFILE}'/$SERVER_JARFILE}"
 	antibot_proxy "$SERVER_JARFILE" "$FULL_STARTUP"
 	antibot_folder "$SERVER_JARFILE" "$FULL_STARTUP"
 	ANTIBOT="$(antibot_option "$SERVER_JARFILE" "$FULL_STARTUP")"
+	antibot_fork "$SERVER_JARFILE" "$FULL_STARTUP" "$ANTIBOT"
 fi
 
 # Run the Server
